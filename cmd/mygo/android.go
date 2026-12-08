@@ -241,7 +241,12 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
 	if c.Android.Splash != "" {
 		theme = androidSplashTheme
 	}
-	b.WriteString(`    <application
+	security := ""
+	if len(c.Android.CleartextHosts) > 0 {
+		security = `
+        android:networkSecurityConfig="@xml/mygo_network_security"`
+	}
+	b.WriteString(`    <application` + security + `
         android:label="${mygoAppName}"
         android:icon="${mygoIcon}"
         android:supportsRtl="true"
@@ -441,6 +446,9 @@ func (o Android) versionCode(version string) int {
 func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work, jniLibs string, tasks ...string) error {
 	res := filepath.Join(work, "res")
 	os.RemoveAll(res)
+	if err := writeAndroidNetworkSecurity(res, dc.Android.CleartextHosts); err != nil {
+		return err
+	}
 	hasIcon, err := androidIcons(dc, res)
 	if err != nil {
 		return err
@@ -880,4 +888,27 @@ func lanAddress() (string, error) {
 	}
 	defer conn.Close()
 	return conn.LocalAddr().(*net.UDPAddr).IP.String(), nil
+}
+
+// writeAndroidNetworkSecurity writes res/xml/mygo_network_security.xml,
+// which the manifest names when android.cleartextHosts lists hosts: plain
+// http to those hosts only, every other host as Android's default.
+func writeAndroidNetworkSecurity(res string, hosts []string) error {
+	if len(hosts) == 0 {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<network-security-config>\n    <domain-config cleartextTrafficPermitted=\"true\">\n")
+	for _, h := range hosts {
+		if strings.ContainsAny(h, "<>&\"' /") || h == "" {
+			return fmt.Errorf("android.cleartextHosts: %q is not a host", h)
+		}
+		fmt.Fprintf(&b, "        <domain includeSubdomains=\"false\">%s</domain>\n", h)
+	}
+	b.WriteString("    </domain-config>\n</network-security-config>\n")
+	dir := filepath.Join(res, "xml")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "mygo_network_security.xml"), []byte(b.String()), 0o644)
 }
