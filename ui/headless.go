@@ -1006,6 +1006,29 @@ func (t *Tester) DropFiles(x, y float32, paths ...string) bool {
 	return taken
 }
 
+// DropData drops data dragged from another app at (x, y) as the platforms
+// hand it (words, links, files: a phone's drag and drop, a desktop's): the
+// element there takes the formats it asks for (DataDragOver, DropData), or,
+// where none does and the data carries files, an element taking files does
+// (DroppedFiles), as the window's content turns it over. It reports whether
+// an element took it.
+func (t *Tester) DropData(x, y float32, data transfer.Data) bool {
+	files, _ := data.Files()
+	d := &platform.DataDragEvent{Offer: transfer.Offer{Formats: data.Formats(), Operations: transfer.Copy}, HasFiles: len(files) > 0}
+	if t.rt.event(platform.SurfaceEvent{Kind: platform.DataDragOver, X: float64(x), Y: float64(y), Drag: d}) {
+		d.Data = data
+		taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDrop, X: float64(x), Y: float64(y), Drag: d})
+		t.settle()
+		return taken
+	}
+	t.rt.event(platform.SurfaceEvent{Kind: platform.DataDragLeave, Drag: d})
+	if len(files) == 0 {
+		t.settle()
+		return false
+	}
+	return t.DropFiles(x, y, files...)
+}
+
 // Wheel scrolls by dx, dy DIPs with the pointer at (x, y), as a notch of
 // a mouse wheel does: a scroll container glides there over a moment,
 // which advancing the clock (Advance) shows.
