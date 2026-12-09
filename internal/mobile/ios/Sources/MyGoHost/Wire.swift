@@ -2107,6 +2107,35 @@ public enum Event {
         w.string(action)
         return w.buf
     }
+    /// something of another app is dragged over the surface at X, Y: words (Text), files or pictures (Files); answers whether the content takes it there
+    public static func dragOver(id: Int, x: Double, y: Double, text: Bool, files: Bool) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(63)
+        w.int(id)
+        w.float(x)
+        w.float(y)
+        w.bool(text)
+        w.bool(files)
+        return w.buf
+    }
+    /// the drag left the surface, or ended without a drop on it
+    public static func dragLeave(id: Int) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(64)
+        w.int(id)
+        return w.buf
+    }
+    /// the drag was let go at X, Y: Text its words, Files the paths of the copies the host made of its files and pictures; answers whether the content took it
+    public static func drop(id: Int, x: Double, y: Double, text: String, files: [String]) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(65)
+        w.int(id)
+        w.float(x)
+        w.float(y)
+        w.string(text)
+        w.strings(files)
+        return w.buf
+    }
 }
 
 public struct BackgroundReply {
@@ -2284,5 +2313,21 @@ public struct AccessibilityActionReply {
     public init() {}
     init(_ r: inout WireReader) {
         handled = r.bool()
+    }
+}
+
+public struct DragOverReply {
+    public var taken: Bool = false
+    public init() {}
+    init(_ r: inout WireReader) {
+        taken = r.bool()
+    }
+}
+
+public struct DropReply {
+    public var taken: Bool = false
+    public init() {}
+    init(_ r: inout WireReader) {
+        taken = r.bool()
     }
 }

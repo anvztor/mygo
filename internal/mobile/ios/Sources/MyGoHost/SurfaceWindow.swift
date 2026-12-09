@@ -68,6 +68,8 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         wheel.maximumNumberOfTouches = 0
         addGestureRecognizer(wheel)
         addInteraction(UIPointerInteraction(delegate: self))
+        // Words, pictures and files dragged in from other apps (SurfaceDrop.swift).
+        acceptDrops()
     }
 
     @objc private func hovered(_ g: UIHoverGestureRecognizer) {

@@ -155,6 +155,9 @@ const (
 	EventTextInputEnded      = 60
 	EventAccessibilityTree   = 61
 	EventAccessibilityAction = 62
+	EventDragOver            = 63
+	EventDragLeave           = 64
+	EventDrop                = 65
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -2650,10 +2653,69 @@ func (m *AccessibilityActionReply) Encode(w *Writer) {
 	w.Bool(m.Handled)
 }
 
+// DragOverEvent is something of another app is dragged over the surface at X, Y: words (Text), files or pictures (Files); answers whether the content takes it there.
+type DragOverEvent struct {
+	ID    int
+	X     float64
+	Y     float64
+	Text  bool
+	Files bool
+}
+
+func (m *DragOverEvent) Decode(r *Reader) {
+	m.ID = r.Int()
+	m.X = r.Float()
+	m.Y = r.Float()
+	m.Text = r.Bool()
+	m.Files = r.Bool()
+}
+
+type DragOverReply struct {
+	Taken bool
+}
+
+func (m *DragOverReply) Encode(w *Writer) {
+	w.Bool(m.Taken)
+}
+
+// DragLeaveEvent is the drag left the surface, or ended without a drop on it.
+type DragLeaveEvent struct {
+	ID int
+}
+
+func (m *DragLeaveEvent) Decode(r *Reader) {
+	m.ID = r.Int()
+}
+
+// DropEvent is the drag was let go at X, Y: Text its words, Files the paths of the copies the host made of its files and pictures; answers whether the content took it.
+type DropEvent struct {
+	ID    int
+	X     float64
+	Y     float64
+	Text  string
+	Files []string
+}
+
+func (m *DropEvent) Decode(r *Reader) {
+	m.ID = r.Int()
+	m.X = r.Float()
+	m.Y = r.Float()
+	m.Text = r.String()
+	m.Files = r.Strings()
+}
+
+type DropReply struct {
+	Taken bool
+}
+
+func (m *DropReply) Encode(w *Writer) {
+	w.Bool(m.Taken)
+}
+
 // EventWaits reports whether the host waits for the reply of event op.
 func EventWaits(op uint64) bool {
 	switch op {
-	case EventBackground, EventTerminating, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction:
+	case EventBackground, EventTerminating, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction, EventDragOver, EventDrop:
 		return true
 	}
 	return false

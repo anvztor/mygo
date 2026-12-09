@@ -314,6 +314,8 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             holder.addCallback(this)
             isFocusable = true
             isFocusableInTouchMode = true
+            // Words, pictures and files dragged in from other apps (SurfaceDrop.kt).
+            setOnDragListener(SurfaceDrops(context, wid))
         }
 
         override fun surfaceCreated(h: SurfaceHolder) {

@@ -269,4 +269,9 @@ var events = []msg{
 		args: []field{f("ID", "int")}, reply: []field{f("Nodes", "bytes")}},
 	{name: "AccessibilityAction", doc: `an assistive technology's action on an element: "press", "increment", "decrement", "focus", "scrollForward", …`, wait: true,
 		args: []field{f("ID", "int"), f("Node", "int"), f("Action", "string")}, reply: []field{f("Handled", "bool")}},
+	{name: "DragOver", doc: "something of another app is dragged over the surface at X, Y: words (Text), files or pictures (Files); answers whether the content takes it there", wait: true,
+		args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"), f("Text", "bool"), f("Files", "bool")}, reply: []field{f("Taken", "bool")}},
+	{name: "DragLeave", doc: "the drag left the surface, or ended without a drop on it", args: []field{f("ID", "int")}},
+	{name: "Drop", doc: "the drag was let go at X, Y: Text its words, Files the paths of the copies the host made of its files and pictures; answers whether the content took it", wait: true,
+		args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"), f("Text", "string"), f("Files", "strings")}, reply: []field{f("Taken", "bool")}},
 }

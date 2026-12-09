@@ -1955,6 +1955,35 @@ object Event {
         w.string(action)
         return w.toByteArray()
     }
+    /** something of another app is dragged over the surface at X, Y: words (Text), files or pictures (Files); answers whether the content takes it there */
+    @JvmStatic fun dragOver(id: Long, x: Double, y: Double, text: Boolean, files: Boolean): ByteArray {
+        val w = WireWriter()
+        w.uvarint(63)
+        w.int(id)
+        w.float(x)
+        w.float(y)
+        w.bool(text)
+        w.bool(files)
+        return w.toByteArray()
+    }
+    /** the drag left the surface, or ended without a drop on it */
+    @JvmStatic fun dragLeave(id: Long): ByteArray {
+        val w = WireWriter()
+        w.uvarint(64)
+        w.int(id)
+        return w.toByteArray()
+    }
+    /** the drag was let go at X, Y: Text its words, Files the paths of the copies the host made of its files and pictures; answers whether the content took it */
+    @JvmStatic fun drop(id: Long, x: Double, y: Double, text: String, files: List<String>): ByteArray {
+        val w = WireWriter()
+        w.uvarint(65)
+        w.int(id)
+        w.float(x)
+        w.float(y)
+        w.string(text)
+        w.strings(files)
+        return w.toByteArray()
+    }
 }
 
 class BackgroundReply() {
@@ -2123,5 +2152,21 @@ class AccessibilityActionReply(
 ) {
     constructor(r: WireReader) : this() {
         handled = r.bool()
+    }
+}
+
+class DragOverReply(
+    @JvmField var taken: Boolean = false,
+) {
+    constructor(r: WireReader) : this() {
+        taken = r.bool()
+    }
+}
+
+class DropReply(
+    @JvmField var taken: Boolean = false,
+) {
+    constructor(r: WireReader) : this() {
+        taken = r.bool()
     }
 }

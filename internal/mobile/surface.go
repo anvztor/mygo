@@ -667,7 +667,7 @@ func (b *Backend) handleSurface(op uint64, r *wire.Reader, w *wire.Writer) bool 
 		}
 		reply.Encode(w)
 	default:
-		return false
+		return b.handleDrop(op, r, w)
 	}
 	return true
 }
