@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/internal/platform"
 )
 
 // A finger pans what scrolls under it once it moves, and the press ends
@@ -77,6 +79,57 @@ func TestTouchPans(t *testing.T) {
 	tt.Advance(time.Second)
 	if s.Y != stopped || clicks != 1 {
 		t.Errorf("a tap on a fling: moved from %v to %v, %d clicks", stopped, s.Y, clicks)
+	}
+}
+
+// A second swipe can reverse a running fling without first waiting for it to stop.
+func TestTouchPansAgainDuringFling(t *testing.T) {
+	var s ScrollState
+	clicks := 0
+	tt := coreNewTester(func(c *context) {
+		coreScroll(c).Fill().TrackScroll(&s).Children(func() {
+			if coreBox(c).Height(4000).Shrink(0).Clicked() {
+				clicks++
+			}
+		})
+	}, 200, 200)
+	s.Y = 500
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.FingerDown(100, 170)
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(100, 130)
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(100, 80)
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerUp(100, 40)
+	tt.Frame()
+	atLift := s.Y
+	tt.Advance(50 * time.Millisecond)
+	if s.Y <= atLift || !tt.rt.flinging.on {
+		t.Fatalf("the first swipe is not flinging: %v to %v, active %v", atLift, s.Y, tt.rt.flinging.on)
+	}
+	// Send the platform DOWN directly: Android does not synthesize a move first.
+	tt.send(platform.SurfaceEvent{Kind: platform.PointerDown, X: 100, Y: 50, Touch: true})
+	caught := s.Y
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(100, 55) // below touch slop: stops the fling without clicking
+	if s.Y != caught {
+		t.Fatalf("the second touch did not stop the fling: %v to %v", caught, s.Y)
+	}
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(100, 75)
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(100, 125)
+	if s.Y != caught-50 {
+		t.Fatalf("the second swipe did not follow the finger: %v to %v, want %v", caught, s.Y, caught-50)
+	}
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerUp(100, 165)
+	atLift = s.Y
+	tt.Advance(50 * time.Millisecond)
+	if s.Y >= atLift || clicks != 0 {
+		t.Fatalf("the second swipe should fling in reverse without clicking: %v to %v, %d clicks", atLift, s.Y, clicks)
 	}
 }
 

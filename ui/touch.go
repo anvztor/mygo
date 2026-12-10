@@ -128,9 +128,10 @@ const touchIndicatorWidth = 3
 type touchPan struct {
 	down    bool
 	panning bool
-	// swallow drops what the finger does: it went down to stop a fling,
-	// which takes no tap.
+	// swallow drops a finger after a long press took it.
 	swallow bool
+	// caughtFling suppresses a tap, but the finger can still pan past the slop.
+	caughtFling bool
 	// waiting is a press held back until pressDelay passed (at), on what
 	// scrolls, with its clicks.
 	waiting bool
@@ -190,9 +191,11 @@ func (rt *engine) touchEvent(ev platform.SurfaceEvent, x, y float32) bool {
 			t.selBefore = s.textAdapter.Selection().Range
 		}
 		if rt.flinging.on {
-			// A finger stops content flinging, and taps nothing.
+			// Stop coasting now. A stationary touch does not click, but a
+			// new swipe takes over without waiting for the old one to settle.
 			rt.flinging.on = false
-			t.swallow = true
+			t.caughtFling = true
+			rt.requestFrame()
 			return true
 		}
 		t.holds = rt.longPressTarget(x, y)
@@ -225,17 +228,17 @@ func (rt *engine) touchEvent(ev platform.SurfaceEvent, x, y float32) bool {
 		if !t.panning {
 			dx, dy := x-t.x0, y-t.y0
 			if math.Hypot(float64(dx), float64(dy)) < touchSlop {
-				return t.waiting
+				return t.waiting || t.caughtFling
 			}
 			t.holds = 0
 			axis := Vertical
 			if abs32(dx) > abs32(dy) {
 				axis = Horizontal
 			}
-			if axis == Horizontal && dx > 0 && rt.startEdgeSwipe(t) {
+			if !t.caughtFling && axis == Horizontal && dx > 0 && rt.startEdgeSwipe(t) {
 				return true
 			}
-			if d := rt.draggableAlong(t.x0, t.y0, axis); d != nil && d != rt.pressed {
+			if d := rt.draggableAlong(t.x0, t.y0, axis); d != nil && d != rt.pressed && !t.caughtFling {
 				// A row's content takes clicks, the row what goes across.
 				rt.cancelPress()
 				t.waiting = false
@@ -256,6 +259,10 @@ func (rt *engine) touchEvent(ev platform.SurfaceEvent, x, y float32) bool {
 			// From where it went down, past the slop: the content does
 			// not jump.
 			t.lx, t.ly = x, y
+			if t.caughtFling {
+				// Movement used to cross the slop did not move the content.
+				t.n = 0
+			}
 		}
 		dx, dy := t.lx-x, t.ly-y
 		t.lx, t.ly = x, y
@@ -282,7 +289,7 @@ func (rt *engine) touchEvent(ev platform.SurfaceEvent, x, y float32) bool {
 			rt.requestFrame()
 			return true
 		}
-		if was.swallow {
+		if was.swallow || (was.caughtFling && !was.panning) {
 			return true
 		}
 		if was.dragging {
