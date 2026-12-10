@@ -374,8 +374,13 @@ object Schemes {
   };
   const fetch0 = window.fetch;
   window.fetch = async function (input, init) {
+    // Decide by the address alone: a site's own request is passed on untouched.
+    // Building a Request from the page's Request takes its body, so passing the
+    // page's one on after that threw "already been used" on every POST
+    // fetch(new Request(url, {body})) (GitHub's sign-in approval poll).
+    if (!app(input instanceof Request ? input.url : String(input))) return fetch0.call(this, input, init);
     const req = new Request(input, init);
-    if (!app(req.url) || req.method === 'GET' || req.method === 'HEAD' || req.body === null) return fetch0.call(this, input, init);
+    if (req.method === 'GET' || req.method === 'HEAD' || req.body === null) return fetch0.call(this, req);
     const headers = new Headers(req.headers);
     headers.set('$BODY_HEADER', put(await req.arrayBuffer()));
     return fetch0.call(this, req.url, { method: req.method, headers, credentials: req.credentials, cache: req.cache,
