@@ -243,8 +243,16 @@ class WebWindow(context: Context, c: CreateWindowCall) : HostWindow(context, c.i
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                     val url = r.url.toString()
                     val reply = Go.ask(Event.newWindow(id, url, gesture))
-                    if (reply == null || !NewWindowReply(reply).handled) {
-                        if (gesture) try {
+                    val handled = reply != null && NewWindowReply(reply).handled
+                    val scheme = r.url.scheme?.lowercase()
+                    if (!handled && (scheme == "http" || scheme == "https")) {
+                        // No window of its own on a phone: a page's popup (an OAuth
+                        // sign-in, a help link) opens where it stood, in the same
+                        // session. Sent to the system browser it would sign in to a
+                        // browser the card does not share cookies with.
+                        ui.post { view.loadUrl(url) }
+                    } else if (!handled && gesture) {
+                        try {
                             (HostImpl.activity ?: context).startActivity(Intent(Intent.ACTION_VIEW, r.url))
                         } catch (_: Exception) {
                         }
