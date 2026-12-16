@@ -195,6 +195,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
                 imm.showSoftInput(surface, 0)
             }
             !c.active && was.active -> {
+                hideMenu() // the input it was for has no focus now
                 imm.hideSoftInputFromWindow(surface.windowToken, 0)
                 imm.restartInput(surface)
             }
@@ -209,6 +210,8 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
 
     /** Sends an edit and takes the state after it, which the keyboard goes on to read at once. */
     private fun edit(msg: ByteArray) {
+        // Typing ends the menu, as an EditText's insertion menu ends (the caret it pointed at moved).
+        if (!menuEdit) hideMenu()
         val r = Go.ask(msg) ?: return
         val st = TextStateReply(r)
         val c = input
@@ -259,6 +262,21 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     }
 
     private var actionMode: ActionMode? = null
+    /** An edit the menu itself sent (Paste, Select all): it does not end the menu twice. */
+    private var menuEdit = false
+
+    /**
+     * Ends the floating menu. It is the system's popup, not drawn by Go, so
+     * nothing ends it by itself: left up, it stood where the input had been
+     * after the keyboard went down and the input moved (12-17, S24: a
+     * "Paste  Select all" over the chat, long after the tap that asked for it).
+     * Ended as an EditText's is: a new touch, typing, the input losing focus,
+     * the window's insets (the keyboard) changing.
+     */
+    fun hideMenu() {
+        actionMode?.finish()
+        actionMode = null
+    }
 
     /** The system's floating menu of the editing commands asked for. */
     fun showMenu(c: ShowMenuCall) {
@@ -274,13 +292,27 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             }
             override fun onPrepareActionMode(m: ActionMode, menu: Menu) = false
             override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
-                c.actions.getOrNull(item.itemId)?.let { edit(Event.textCommand(wid, it)) }
+                c.actions.getOrNull(item.itemId)?.let {
+                    menuEdit = true
+                    try { edit(Event.textCommand(wid, it)) } finally { menuEdit = false }
+                }
                 m.finish()
                 return true
             }
             override fun onDestroyActionMode(m: ActionMode) { actionMode = null }
             override fun onGetContentRect(m: ActionMode, v: View, out: Rect) { out.set(at) }
         }, ActionMode.TYPE_FLOATING)
+    }
+
+    /** The keyboard's height the menu was last checked against. */
+    private var imeBottom = -1
+
+    /** The keyboard came or went: the input moved, the menu would point at nothing. */
+    override fun insetsChanged() {
+        val now = HostImpl.ime.bottom
+        if (imeBottom >= 0 && now != imeBottom) hideMenu()
+        imeBottom = now
+        super.insetsChanged()
     }
 
     private var magnifier: Magnifier? = null // API 28
@@ -365,6 +397,8 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
                 Go.send(Event.touch(wid, e.getPointerId(i).toLong(), phase, kind, e.getX(i) / d, e.getY(i) / d,
                     e.getPressure(i).toDouble(), e.buttonState.toLong().coerceAtLeast(1), e.eventTime / 1000.0))
             }
+            // A new touch on the window ends the menu (its own buttons are another window's).
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) hideMenu()
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> send(e.actionIndex, "down")
                 MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) send(i, "move")
