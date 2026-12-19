@@ -621,3 +621,39 @@ func TestTouchReach(t *testing.T) {
 		t.Errorf("far from it: %d clicks", clicks)
 	}
 }
+
+// A tap on a button beside an input with the focus keeps the input's focus and
+// caret, but is no tap on the caret: no edit menu, no caret handle.
+// Owner 12-19 (S24): a tap on the row over the chat box showed "Paste  Select all".
+func TestTouchBesideAFocusedInputIsNoCaretTap(t *testing.T) {
+	v := "paste"
+	clicks := 0
+	var in *node
+	tt := coreNewTester(func(c *context) {
+		coreColumn(c).Fill().Children(func() {
+			if coreBox(c).Height(40).Shrink(0).KeepFocus().Clicked() {
+				clicks++
+			}
+			in = coreTextInput(c, &v).AutoFocus()
+		})
+	}, 300, 200)
+	tt.Frame()
+	tt.Frame()
+	tt.FingerDown(150, 50)
+	tt.FingerUp(150, 50)
+	tt.Frame()
+	if tt.rt.focused != in.st.id || tt.rt.touchText.caretAt.IsZero() {
+		t.Fatalf("a tap on the input: focused %v, caret placed %v", tt.rt.focused == in.st.id, !tt.rt.touchText.caretAt.IsZero())
+	}
+	tt.rt.touchText.caretAt = time.Time{}
+	tt.Advance(time.Second)
+	tt.FingerDown(150, 20)
+	tt.FingerUp(150, 20)
+	tt.Frame()
+	if clicks != 1 || tt.rt.focused != in.st.id {
+		t.Fatalf("the button: %d clicks, input keeps the focus %v", clicks, tt.rt.focused == in.st.id)
+	}
+	if !tt.rt.touchText.caretAt.IsZero() {
+		t.Fatalf("a tap on the button beside counted as a tap on the input's caret")
+	}
+}

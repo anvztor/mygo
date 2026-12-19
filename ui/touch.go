@@ -426,7 +426,22 @@ func (rt *engine) afterTap(was *touchPan) {
 		rt.touchText.id = 0
 		return
 	}
+	if !rt.tappedOn(rt.focused, was.x0, was.y0) {
+		// A tap on a button beside the input keeps its focus and caret, but is
+		// no tap on the caret: it shows no edit menu.
+		return
+	}
 	rt.textTapped(s, was.textBefore == rt.focused, was.selBefore)
+}
+
+// tappedOn reports whether a finger at x, y is on the element id or within it.
+func (rt *engine) tappedOn(id uint64, x, y float32) bool {
+	for _, hit := range rt.hitChain(x, y) {
+		if hit == id {
+			return true
+		}
+	}
+	return false
 }
 
 // overScroller reports whether a finger at x, y is on what scrolls, whose
