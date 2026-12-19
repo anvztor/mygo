@@ -11,8 +11,8 @@ import (
 
 func (b *Backend) Haptic(kind string) { b.call(&wire.Haptic{Kind: kind}, nil) }
 
-func (b *Backend) SetSystemBars(style string, hidden bool) {
-	b.call(&wire.SetSystemBars{Style: style, Hidden: hidden}, nil)
+func (b *Backend) SetSystemBars(style string, hidden, navigation bool) {
+	b.call(&wire.SetSystemBars{Style: style, Hidden: hidden, Navigation: navigation}, nil)
 }
 
 func (b *Backend) SetOrientations(mask uint32) { b.call(&wire.SetOrientations{Mask: int(mask)}, nil) }

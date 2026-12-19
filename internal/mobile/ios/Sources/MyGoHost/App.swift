@@ -266,6 +266,7 @@ final class RootViewController: UIViewController, UIScrollViewDelegate {
     /// What the app asked of the system's bars and the screen's orientation.
     var barStyle = "auto"
     var barsHidden = false
+    var navigationHidden = false
     var orientations: UIInterfaceOrientationMask = .all
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
@@ -276,7 +277,7 @@ final class RootViewController: UIViewController, UIScrollViewDelegate {
         }
     }
     override var prefersStatusBarHidden: Bool { barsHidden }
-    override var prefersHomeIndicatorAutoHidden: Bool { barsHidden }
+    override var prefersHomeIndicatorAutoHidden: Bool { barsHidden || navigationHidden }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { orientations }
     override var childForStatusBarHidden: UIViewController? { nil }
 

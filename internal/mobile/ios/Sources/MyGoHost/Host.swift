@@ -471,6 +471,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     func setSystemBars(_ c: SetSystemBarsCall) {
         root.barStyle = c.style
         root.barsHidden = c.hidden
+        root.navigationHidden = c.navigation
         root.setNeedsStatusBarAppearanceUpdate()
         root.setNeedsUpdateOfHomeIndicatorAutoHidden()
     }

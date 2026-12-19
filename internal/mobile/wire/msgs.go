@@ -1170,16 +1170,18 @@ func (m *BatteryReply) Decode(r *Reader) {
 	m.LowPower = r.Bool()
 }
 
-// SetSystemBars is the icons of the system's bars ("auto", "light" or "dark"), and whether the bars hide.
+// SetSystemBars is the icons of the system's bars ("auto", "light" or "dark"), whether the bars hide, and whether the navigation bar alone hides.
 type SetSystemBars struct {
-	Style  string
-	Hidden bool
+	Style      string
+	Hidden     bool
+	Navigation bool
 }
 
 func (m *SetSystemBars) Encode(w *Writer) {
 	w.Uvarint(CallSetSystemBars)
 	w.String(m.Style)
 	w.Bool(m.Hidden)
+	w.Bool(m.Navigation)
 }
 
 // Wait reports whether the caller waits for the host to run it.

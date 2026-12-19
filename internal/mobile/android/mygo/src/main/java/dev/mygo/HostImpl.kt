@@ -663,11 +663,13 @@ object HostImpl : HostCalls {
 
     private var barStyle = "auto"
     private var barsHidden = false
+    private var navigationHidden = false
     private var orientationAsked = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     override fun setSystemBars(c: SetSystemBarsCall) {
         barStyle = c.style
         barsHidden = c.hidden
+        navigationHidden = c.navigation
         applyBars()
     }
 
@@ -684,7 +686,14 @@ object HostImpl : HostCalls {
         ctl.isAppearanceLightStatusBars = darkIcons
         ctl.isAppearanceLightNavigationBars = darkIcons
         ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (barsHidden) ctl.hide(WindowInsetsCompat.Type.systemBars()) else ctl.show(WindowInsetsCompat.Type.systemBars())
+        when {
+            barsHidden -> ctl.hide(WindowInsetsCompat.Type.systemBars())
+            navigationHidden -> {
+                ctl.show(WindowInsetsCompat.Type.statusBars())
+                ctl.hide(WindowInsetsCompat.Type.navigationBars())
+            }
+            else -> ctl.show(WindowInsetsCompat.Type.systemBars())
+        }
         a.requestedOrientation = orientationAsked
     }
 

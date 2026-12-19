@@ -60,8 +60,9 @@ const (
 // SystemBarsModule styles and hides the bars the system draws over a phone's
 // screen. Use the SystemBars singleton.
 type SystemBarsModule struct {
-	style  BarStyle
-	hidden bool
+	style      BarStyle
+	hidden     bool
+	navigation bool
 }
 
 // SystemBars styles and hides the bars the system draws over a phone's
@@ -70,7 +71,7 @@ var SystemBars = &SystemBarsModule{style: BarStyleAuto}
 
 func (s *SystemBarsModule) apply() {
 	if d, ok := device(); ok {
-		d.SetSystemBars(string(s.style), s.hidden)
+		d.SetSystemBars(string(s.style), s.hidden, s.navigation)
 	}
 }
 
@@ -88,6 +89,17 @@ func (s *SystemBarsModule) SetStyle(style BarStyle) {
 func (s *SystemBarsModule) SetHidden(hidden bool) {
 	App.WhenReady(func() {
 		s.hidden = hidden
+		s.apply()
+	})
+}
+
+// SetNavigationHidden hides the navigation bar alone, the status bar staying:
+// Android's gesture bar (a swipe from the bottom edge brings it back for a
+// moment), and iOS's home indicator, which the system fades out while nothing
+// is touched.
+func (s *SystemBarsModule) SetNavigationHidden(hidden bool) {
+	App.WhenReady(func() {
+		s.navigation = hidden
 		s.apply()
 	})
 }

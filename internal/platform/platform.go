@@ -1547,8 +1547,9 @@ type DeviceBackend interface {
 	// "success", "warning" or "error".
 	Haptic(kind string)
 	// SetSystemBars sets the color of the icons of the system's bars,
-	// "auto", "light" or "dark", and whether the bars hide.
-	SetSystemBars(style string, hidden bool)
+	// "auto", "light" or "dark", whether the bars hide, and whether the
+	// navigation bar (Android's gesture bar; iOS's home indicator) alone hides.
+	SetSystemBars(style string, hidden, navigation bool)
 	// SetOrientations limits the orientations the screen may take: a mask
 	// of Orientation values, 0 for any.
 	SetOrientations(mask uint32)

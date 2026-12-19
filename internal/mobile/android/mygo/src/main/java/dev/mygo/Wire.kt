@@ -788,10 +788,12 @@ class BatteryReply(
 class SetSystemBarsCall(
     @JvmField var style: String = "",
     @JvmField var hidden: Boolean = false,
+    @JvmField var navigation: Boolean = false,
 ) {
     constructor(r: WireReader) : this() {
         style = r.string()
         hidden = r.bool()
+        navigation = r.bool()
     }
 }
 
@@ -1300,7 +1302,7 @@ interface HostCalls {
     /** starts NetworkChanged */
     fun watchNetwork()
     fun battery(): BatteryReply
-    /** the icons of the system's bars ("auto", "light" or "dark"), and whether the bars hide */
+    /** the icons of the system's bars ("auto", "light" or "dark"), whether the bars hide, and whether the navigation bar alone hides */
     fun setSystemBars(c: SetSystemBarsCall)
     /** the orientations the screen may take: 1 portrait, 2 upside down, 4 landscape left, 8 landscape right; 0 any */
     fun setOrientations(c: SetOrientationsCall)

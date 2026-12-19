@@ -768,10 +768,12 @@ public struct BatteryReply {
 public struct SetSystemBarsCall {
     public var style: String = ""
     public var hidden: Bool = false
+    public var navigation: Bool = false
     public init() {}
     init(_ r: inout WireReader) {
         style = r.string()
         hidden = r.bool()
+        navigation = r.bool()
     }
 }
 
@@ -1281,7 +1283,7 @@ public protocol HostCalls: AnyObject {
     /// starts NetworkChanged
     func watchNetwork()
     func battery() -> BatteryReply
-    /// the icons of the system's bars ("auto", "light" or "dark"), and whether the bars hide
+    /// the icons of the system's bars ("auto", "light" or "dark"), whether the bars hide, and whether the navigation bar alone hides
     func setSystemBars(_ c: SetSystemBarsCall)
     /// the orientations the screen may take: 1 portrait, 2 upside down, 4 landscape left, 8 landscape right; 0 any
     func setOrientations(_ c: SetOrientationsCall)
