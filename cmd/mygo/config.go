@@ -320,6 +320,15 @@ type Android struct {
 	// runs on the device: Android 9 and later refuses cleartext to every
 	// other host, and to these too without this (a network security config).
 	CleartextHosts []string `json:"cleartextHosts"`
+	// ABIs are the ABIs the app ships for (default: arm64-v8a, armeabi-v7a
+	// and x86_64). Phones run the first two; x86_64 is for emulators on PCs
+	// and some Chromebooks. mygo dev builds for the device it runs on.
+	ABIs []string `json:"abis"`
+	// CompressNativeLibs deflates the app's Go library in the .apk, about a
+	// third of its size. Android then unpacks it when it installs the app,
+	// which takes more of the device's storage: for apps downloaded as an
+	// .apk. Google Play compresses its downloads itself.
+	CompressNativeLibs bool `json:"compressNativeLibs"`
 	// AdaptiveIcon is the launcher icon of Android 8.0 and later, which the
 	// launcher masks and moves. Without it, launchers show icon as it is.
 	AdaptiveIcon *AndroidAdaptiveIcon `json:"adaptiveIcon"`

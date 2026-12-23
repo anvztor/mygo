@@ -47,7 +47,7 @@ android {
             prop("mygoManifest")?.let { manifest.srcFile(it) }
         }
     }
-    packaging { jniLibs { useLegacyPackaging = false } }
+    packaging { jniLibs { useLegacyPackaging = prop("mygoCompressNativeLibs") == "true" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -348,6 +348,12 @@ export interface AndroidConfig {
    * app. `*.example.com` takes its subdomains.
    */
   appLinks?: string[];
+  /** The hosts the app's pages and code may reach over plain http, as `127.0.0.1` and `localhost` for a server the app runs on the device: Android 9 and later refuses cleartext without this. */
+  cleartextHosts?: string[];
+  /** The ABIs the app ships for (default: `["arm64-v8a", "armeabi-v7a", "x86_64"]`). Phones run the first two; `x86_64` is for emulators on PCs and some Chromebooks. */
+  abis?: ("arm64-v8a" | "armeabi-v7a" | "x86_64")[];
+  /** Deflates the app's Go library in the .apk, about a third of its size; Android then unpacks it at install, which takes more of the device's storage. For apps downloaded as an .apk. */
+  compressNativeLibs?: boolean;
   /** The launcher icon of Android 8.0 and later, which the launcher masks and moves. Without it, launchers show `icon` as it is. */
   adaptiveIcon?: AndroidAdaptiveIcon;
   /** The color of the screen the system shows while the app starts, as `#102030` (default: the theme's). */

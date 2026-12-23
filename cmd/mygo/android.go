@@ -500,6 +500,7 @@ func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work,
 		"mygoRes":                res,
 		"mygoManifest":           manifest,
 		"mygoPluginDependencies": strings.Join(plugins.dependencies(), ","),
+		"mygoCompressNativeLibs": strconv.FormatBool(dc.Android.CompressNativeLibs),
 	}
 	if hasIcon {
 		props["mygoIcon"] = "@mipmap/ic_launcher"
@@ -559,6 +560,27 @@ func abisIn(jniLibs string) []string {
 	return abis
 }
 
+// abisFor returns the ABIs to build for: those of the configuration, all of
+// them by default, or the one of arch, whatever the configuration says.
+func (a Android) abisFor(arch string) ([]string, error) {
+	for _, abi := range a.ABIs {
+		if !slices.ContainsFunc(androidABIs, func(x struct{ abi, goarch, triple string }) bool { return x.abi == abi }) {
+			return nil, fmt.Errorf("android.abis: unknown ABI %q: arm64-v8a, armeabi-v7a or x86_64", abi)
+		}
+	}
+	var abis []string
+	for _, x := range androidABIs {
+		listed := arch == "" && (len(a.ABIs) == 0 || slices.Contains(a.ABIs, x.abi))
+		if listed || arch == x.goarch || arch == x.abi {
+			abis = append(abis, x.abi)
+		}
+	}
+	if len(abis) == 0 {
+		return nil, fmt.Errorf("unknown Android architecture %q: arm64, arm or amd64", arch)
+	}
+	return abis, nil
+}
+
 // buildAndroid builds the app for Android: an .apk and an .aab for Google
 // Play, for every ABI, or one (android/arm64, android/arm, android/amd64).
 func buildAndroid(c *Config, opts buildOptions, arch string) ([]string, error) {
@@ -566,14 +588,9 @@ func buildAndroid(c *Config, opts buildOptions, arch string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var abis []string
-	for _, a := range androidABIs {
-		if arch == "" || arch == a.goarch || arch == a.abi {
-			abis = append(abis, a.abi)
-		}
-	}
-	if len(abis) == 0 {
-		return nil, fmt.Errorf("unknown Android architecture %q: arm64, arm or amd64", arch)
+	abis, err := c.Android.abisFor(arch)
+	if err != nil {
+		return nil, err
 	}
 	dir := c.path(filepath.Join(".mygo", "android"))
 	if err := t.project(dir); err != nil {
