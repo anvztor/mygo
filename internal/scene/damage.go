@@ -358,7 +358,13 @@ func (d *Differ) sameGlyphs(ga []Glyph, s *Scene, gb []Glyph, maskRects, colorRe
 	return true
 }
 
-// addRect adds a rectangle to damage, merged with one it touches.
+// maxRects is how many rectangles a frame's damage is told in.
+const maxRects = 8
+
+// addRect adds a rectangle to damage, merged with one it touches. Past
+// maxRects the two whose union takes in the least besides them merge. One
+// rectangle around them all, as this was, drew most of a window for nine
+// marks turning in it, each the size of a letter.
 func addRect(damage []image.Rectangle, b image.Rectangle) []image.Rectangle {
 	if b.Empty() {
 		return damage
@@ -370,15 +376,32 @@ func addRect(damage []image.Rectangle, b image.Rectangle) []image.Rectangle {
 		}
 	}
 	damage = append(damage, b)
-	if len(damage) > 8 {
-		u := damage[0]
-		for _, d := range damage[1:] {
-			u = u.Union(d)
-		}
-		damage = append(damage[:0], u)
+	if len(damage) <= maxRects {
+		return damage
 	}
-	return damage
+	all, sum := damage[0], area(damage[0])
+	for _, d := range damage[1:] {
+		all, sum = all.Union(d), sum+area(d)
+	}
+	if 2*sum > area(all) {
+		// Most of what is around them changed, as when a page scrolls.
+		return append(damage[:0], all)
+	}
+	mi, mj, least := 0, 1, math.MaxInt
+	for i, d := range damage {
+		for j := i + 1; j < len(damage); j++ {
+			if waste := area(d.Union(damage[j])) - area(d) - area(damage[j]); waste < least {
+				mi, mj, least = i, j, waste
+			}
+		}
+	}
+	damage[mi] = damage[mi].Union(damage[mj])
+	damage[mj] = damage[len(damage)-1]
+	return damage[:len(damage)-1]
 }
+
+// area returns how many pixels r holds.
+func area(r image.Rectangle) int { return r.Dx() * r.Dy() }
 
 // opBounds appends where each operation of s draws, within the clips
 // around it.
