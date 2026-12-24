@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/internal/scene"
@@ -19,6 +20,8 @@ type sceneMaker struct {
 	masks [][4]uint16
 	// effects has op make effects too.
 	effects bool
+	// clips has change take clips away and put them around operations too.
+	clips bool
 }
 
 func newSceneMaker(seed uint64) *sceneMaker {
@@ -112,6 +115,9 @@ func (m *sceneMaker) change(s *scene.Scene) string {
 		}
 	}
 	i := drawing[m.rnd.IntN(len(drawing))]
+	if m.clips && m.rnd.IntN(2) == 0 {
+		return m.changeClip(s, i)
+	}
 	switch m.rnd.IntN(8) {
 	case 0:
 		s.Ops[i].Color = m.color()
@@ -156,20 +162,68 @@ func (m *sceneMaker) change(s *scene.Scene) string {
 	}
 }
 
+// changeClip changes the clips of s, in ways that leave the operations in
+// them as they were: op i is one that draws.
+func (m *sceneMaker) changeClip(s *scene.Scene, i int) string {
+	push := slices.IndexFunc(s.Ops, func(op scene.Op) bool { return op.Kind == scene.OpPushClip })
+	if push < 0 {
+		// Around op i and some after it, up to the end or another clip.
+		end := i + 1 + m.rnd.IntN(4)
+		s.Ops = slices.Insert(s.Ops, min(end, len(s.Ops)), scene.Op{Kind: scene.OpPopClip})
+		s.Ops = slices.Insert(s.Ops, i, scene.Op{Kind: scene.OpPushClip, Rect: m.rect(), Radii: scene.Uniform(6)})
+		return "clip put around"
+	}
+	pop := push + slices.IndexFunc(s.Ops[push:], func(op scene.Op) bool { return op.Kind == scene.OpPopClip })
+	switch m.rnd.IntN(4) {
+	case 0:
+		s.Ops = slices.Delete(s.Ops, pop, pop+1)
+		s.Ops = slices.Delete(s.Ops, push, push+1)
+		return "clip gone"
+	case 1:
+		// As many operations as before, each where it was.
+		s.Ops[push], s.Ops[pop] = m.op(s), m.op(s)
+		return "clip gone, others in its places"
+	case 2:
+		if push > 0 {
+			s.Ops[push-1], s.Ops[push] = s.Ops[push], s.Ops[push-1]
+			return "clip from an op before"
+		}
+	case 3:
+		if pop+1 < len(s.Ops) {
+			s.Ops[pop], s.Ops[pop+1] = s.Ops[pop+1], s.Ops[pop]
+			return "clip to an op after"
+		}
+	}
+	return "nothing"
+}
+
 func TestRendererRedrawsWhatChanged(t *testing.T) {
-	testRedraws(t, false)
+	testRedraws(t, newSceneMaker)
 }
 
 // TestRendererRedrawsEffects checks that effects, and what is under those
 // reading their backdrops, show however little of the window changes.
 func TestRendererRedrawsEffects(t *testing.T) {
-	testRedraws(t, true)
+	testRedraws(t, func(seed uint64) *sceneMaker {
+		m := newSceneMaker(seed)
+		m.effects = true
+		return m
+	})
 }
 
-func testRedraws(t *testing.T, effects bool) {
-	for seed := range uint64(40) {
+// TestRendererRedrawsAsClipsChange checks that operations that stay as they
+// were show as far as the clips now around them let them, and no further.
+func TestRendererRedrawsAsClipsChange(t *testing.T) {
+	testRedraws(t, func(seed uint64) *sceneMaker {
 		m := newSceneMaker(seed)
-		m.effects = effects
+		m.clips = true
+		return m
+	})
+}
+
+func testRedraws(t *testing.T, maker func(seed uint64) *sceneMaker) {
+	for seed := range uint64(40) {
+		m := maker(seed)
 		s := m.scene()
 		var r Renderer
 		full := NewImage(s.Width, s.Height)

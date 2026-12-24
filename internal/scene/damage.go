@@ -1,3 +1,24 @@
+// Portions copyright (c) 2025-2026 yetone, from Alma
+// (https://github.com/yetone/alma), under the MIT License:
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package scene
 
 import (
@@ -46,12 +67,16 @@ type Differ struct {
 	// that does more than move it, or a clip reaching into rounded corners
 	// (see opBounds).
 	encloses, encloses2 []bool
-	pushes              []int
-	corners             ClipCorners
-	versions            []uint64
-	mask, color         atlasMark
-	damage              []image.Rectangle
-	clips               []image.Rectangle
+	// inside and inside2 are, for each op of the last scene and of the one
+	// Diff was given, the clip around it, that which it pops for an
+	// OpPopClip, and -1 for none.
+	inside, inside2 []int32
+	pushes          []int
+	corners         ClipCorners
+	versions        []uint64
+	mask, color     atlasMark
+	damage          []image.Rectangle
+	clips           []image.Rectangle
 	// pre and suf are how many ops the scenes Diff compared last share at
 	// their starts and ends, n and m how many each has (see Match).
 	pre, suf, n, m int
@@ -120,7 +145,7 @@ func (d *Differ) Diff(s *Scene) ([]image.Rectangle, bool) {
 	d.damage = d.damage[:0]
 	if n == m {
 		for k := pre; k < n-suf; k++ {
-			if !same(k, k) {
+			if !same(k, k) || !d.within(k, k) {
 				d.damage = addRect(d.damage, d.bounds[k])
 				d.damage = addRect(d.damage, d.next[k])
 			}
@@ -133,7 +158,27 @@ func (d *Differ) Diff(s *Scene) ([]image.Rectangle, bool) {
 			d.damage = addRect(d.damage, d.next[j])
 		}
 	}
+	// An op the scenes share at their ends may have been in another clip.
+	for k := suf; k > 0; k-- {
+		if i, j := n-k, m-k; !d.within(i, j) {
+			d.damage = addRect(d.damage, d.bounds[i])
+			d.damage = addRect(d.damage, d.next[j])
+		}
+	}
 	return d.damage, true
+}
+
+// within reports whether op i of the last scene is in the clip that the
+// one around op j of the scene Diff was given stands for, or both are in
+// none. An op that stays as it was shows more, or less, as the clip around
+// it goes or comes.
+func (d *Differ) within(i, j int) bool {
+	a, b := d.inside[i], d.inside2[j]
+	if a < 0 || b < 0 {
+		return a == b
+	}
+	was, ok := d.Match(int(b))
+	return ok && was == int(a)
 }
 
 // Match returns the op of the last scene that op j of the scene Diff was
@@ -342,6 +387,7 @@ func (d *Differ) opBounds(s *Scene, out []image.Rectangle) []image.Rectangle {
 	d.clips, d.pushes = d.clips[:0], d.pushes[:0]
 	d.corners.Reset()
 	d.encloses2 = append(d.encloses2[:0], make([]bool, len(s.Ops))...)
+	d.inside2 = d.inside2[:0]
 	reach := func(m Affine) float32 {
 		if m.Set {
 			return d.Reach + 3
@@ -350,6 +396,11 @@ func (d *Differ) opBounds(s *Scene, out []image.Rectangle) []image.Rectangle {
 	}
 	for i := range s.Ops {
 		op := &s.Ops[i]
+		in := int32(-1)
+		if n := len(d.pushes); n > 0 {
+			in = int32(d.pushes[n-1])
+		}
+		d.inside2 = append(d.inside2, in)
 		var b image.Rectangle
 		corners := false
 		switch op.Kind {
@@ -479,6 +530,7 @@ func (d *Differ) Remember(s *Scene) {
 	}
 	d.bounds, d.next = d.next, d.bounds
 	d.encloses, d.encloses2 = d.encloses2, d.encloses
+	d.inside, d.inside2 = d.inside2, d.inside
 	d.versions = d.versions[:0]
 	for i := range s.Ops {
 		v := uint64(0)
