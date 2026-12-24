@@ -1,0 +1,58 @@
+# WebKit's collector against Go's stacks (internal/linux/signals.go), with the
+# collector made to run without rest: the control, without the guard, is to end
+# in a crash of the Go runtime, and the guarded one never. A branch's proof, run
+# by hand or by a push to it; no release waits for it.
+name: WebKit signals
+
+on:
+  push:
+    branches: ["webkit-signals/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collector:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-22.04-arm, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install WebKitGTK and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 xvfb xauth dbus-x11 libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+          dpkg-query -W libjavascriptcoregtk-4.1-0
+      - run: go test -c -o "$RUNNER_TEMP/linux.test" ./internal/linux
+      - name: The guard's own test
+        run: '"$RUNNER_TEMP/linux.test" -test.run "^TestGuardSignalsPutsHandlersOnTheSignalStack$" -test.v'
+      - name: The collector, without the guard and with it
+        run: |
+          cd internal/linux
+          run() { # mode
+            MYGO_TEST_COLLECTOR=$1 JSC_collectContinuously=1 "$RUNNER_TEMP/linux.test" -test.run '^TestCollectorLeavesGoStacksAlone$' -test.v -test.timeout 60s > "$RUNNER_TEMP/out" 2>&1
+          }
+          bare=0 guarded=0 n=6
+          for i in $(seq $n); do
+            if run bare; then echo "control $i: survived, $(grep -o '[0-9]* rounds' "$RUNNER_TEMP/out")"; else bare=$((bare+1)); echo "control $i: $(grep -m1 -E 'fatal error|runtime:|signal|panic|written over|came back|SIG' "$RUNNER_TEMP/out" | cut -c1-150)"; fi
+          done
+          for i in $(seq $n); do
+            if run guarded; then guarded=$((guarded+1)); echo "guarded $i: $(grep -o '[0-9]* rounds' "$RUNNER_TEMP/out")"; grep -q -- '--- SKIP' "$RUNNER_TEMP/out" && { cat "$RUNNER_TEMP/out"; exit 1; }; else echo "guarded $i FAILED"; head -c 3000 "$RUNNER_TEMP/out"; fi
+          done
+          echo "${{ matrix.os }}: the control crashed $bare of $n, the guarded one passed $guarded of $n" | tee -a "$GITHUB_STEP_SUMMARY"
+          test $bare -gt 0 && test $guarded -eq $n
+      - name: Pages in windows, the collector never resting
+        env:
+          JSC_collectContinuously: "1"
+        run: |
+          for i in 1 2 3; do
+            xvfb-run -a dbus-run-session -- go test -count=1 -timeout 12m -run '^(TestEvalForms|TestIframeCannotCall|TestCallsEndWithTheWindow|TestContentWindowWebView|TestContentWindowWebViewTab|TestCookieCallbackStress)$' ./internal/e2e
+          done

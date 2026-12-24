@@ -895,6 +895,7 @@ func webKit() error {
 	})
 	if errWebKit == nil && theBackend != nil && theBackend.IsMainThread() {
 		cookiesOnce.Do(persistCookies)
+		guardSignals()
 	}
 	return errWebKit
 }
