@@ -30,6 +30,9 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     var autocapitalizationType: UITextAutocapitalizationType = .sentences
     var autocorrectionType: UITextAutocorrectionType = .default
     var spellCheckingType: UITextSpellCheckingType = .default
+    var smartQuotesType: UITextSmartQuotesType = .default
+    var smartDashesType: UITextSmartDashesType = .default
+    var smartInsertDeleteType: UITextSmartInsertDeleteType = .default
     var isSecureTextEntry = false
     var textContentType: UITextContentType! = nil
 
@@ -379,6 +382,10 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         autocapitalizationType = caps
         autocorrectionType = correct
         spellCheckingType = correct == .no ? .no : .default
+        // Quotes and dashes typed as they are: "--" is a flag in a command.
+        smartQuotesType = correct == .no ? .no : .default
+        smartDashesType = correct == .no ? .no : .default
+        smartInsertDeleteType = correct == .no ? .no : .default
         isSecureTextEntry = c.secure
         textContentType = content
         return changed
@@ -408,7 +415,9 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         return r
     }
 
-    var hasText: Bool { length > 0 }
+    // Without a document the content knows what there is to delete, as a
+    // terminal does, and UIKit holds back Delete where there is no text.
+    var hasText: Bool { length > 0 || (editing && !hasDocument) }
 
     func insertText(_ s: String) { edit(Event.textReplace(id: id, hasRange: false, start: 0, end: 0, text: s)) }
 
